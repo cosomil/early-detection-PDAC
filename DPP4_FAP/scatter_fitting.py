@@ -14,8 +14,8 @@ def scatter_fitting(green, red) -> tuple:
 
     _, _, r1 = gf.FAP_R(red)
     _, _, _, _, g2, g3, g4, g5, _ = gf.DPP4_G(green[r1 < red])
-    _, _, _, _, r2, r3, r4, r5, _, _, _ = gf.DPP4_R(
-        red[r1 < red], red, green[r1 < red], green, g2, g3, g4, g5
+    _, _, _, _, r2, r3, r4, r5, _, _ = gf.DPP4_R(
+        red[r1 < red], green[r1 < red], g2, g3, g4, g5
     )
 
     return (g2, g3, g4, g5, r1, r2, r3, r4, r5)

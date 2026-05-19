@@ -59,23 +59,6 @@ def red_init_2():
     return df_init_r2
 
 
-def red_init_3():
-    lm1 = [35000, 40000, 45000, 50000]
-    lm2 = [55000, 60000, 65000, 70000]
-    sigma1 = [2000, 3000, 4000]
-    sigma2 = [3000, 4000, 5000]
-    sigma3 = [3000, 4000, 5000]
-
-    combinations = itertools.product(lm1, lm2, sigma1, sigma2, sigma3)
-
-    df_init_r3 = pd.DataFrame(
-        combinations, columns=["lm1", "lm2", "sigma1", "sigma2", "sigma3"]
-    )
-    df_init_r3 = df_init_r3.sample(frac=1).reset_index(drop=True)
-
-    return df_init_r3
-
-
 def set_init_1(v):
     x, y = eh.make(v)
 
@@ -105,32 +88,6 @@ def set_init_2(v, lm1) -> Optional[tuple[float, float, float, float]]:
     return mu1_0, A1_0, mu2_0, A2_0
 
 
-def set_init_3(
-    v, lm1, lm2
-) -> Optional[tuple[float, float, float, float, float, float]]:
-    x, y = eh.make(v)
-
-    x1 = x[(x < lm1)]
-    y1 = y[(x < lm1)]
-    x2 = x[(x > lm1) & (x < lm2)]
-    y2 = y[(x > lm1) & (x < lm2)]
-    x3 = x[(x > lm2)]
-    y3 = y[(x > lm2)]
-
-    if all(arr.size for arr in (x1, y1, x2, y2, x3, y3)):
-        mu1_0 = x1[np.argmax(y1)]
-        A1_0 = y1[np.argmax(y1)]
-        mu2_0 = x2[np.argmax(y2)]
-        A2_0 = y2[np.argmax(y2)]
-        mu3_0 = x3[np.argmax(y3)]
-        A3_0 = y3[np.argmax(y3)]
-
-    else:
-        return None
-
-    return mu1_0, A1_0, mu2_0, A2_0, mu3_0, A3_0
-
-
 def gaussian(x, mu1, sigma1, A1):
     return A1 * np.exp(-((x - mu1) ** 2) / (2 * sigma1**2))
 
@@ -138,14 +95,6 @@ def gaussian(x, mu1, sigma1, A1):
 def double_gaussian(x, mu1, sigma1, A1, mu2, sigma2, A2):
     return A1 * np.exp(-((x - mu1) ** 2) / (2 * sigma1**2)) + A2 * np.exp(
         -((x - mu2) ** 2) / (2 * sigma2**2)
-    )
-
-
-def triple_gaussian(x, mu1, sigma1, A1, mu2, sigma2, A2, mu3, sigma3, A3):
-    return (
-        A1 * np.exp(-((x - mu1) ** 2) / (2 * sigma1**2))
-        + A2 * np.exp(-((x - mu2) ** 2) / (2 * sigma2**2))
-        + A3 * np.exp(-((x - mu3) ** 2) / (2 * sigma3**2))
     )
 
 
@@ -204,67 +153,11 @@ def double_gaussian_fitting(data, x, y, df_init):
     return params, error, fitted_y
 
 
-def triple_gaussian_fitting(data, x, y, df_init):
-
-    def residuals(params, x, y):
-        model = triple_gaussian(x, *params)
-        return y - model
-
-    params = []
-    fitted_y = None
-    error = 1e15
-
-    for i in range(len(df_init)):
-        initial_params = set_init_3(data, df_init.iloc[i, 0], df_init.iloc[i, 1])
-        if initial_params is None:
-            pass
-        else:
-            mu1_0, A1_0, mu2_0, A2_0, mu3_0, A3_0 = initial_params
-            initial_guess = [
-                mu1_0,
-                df_init.iloc[i, 2],
-                A1_0,
-                mu2_0,
-                df_init.iloc[i, 3],
-                A2_0,
-                mu3_0,
-                df_init.iloc[i, 4],
-                A3_0,
-            ]
-            res = least_squares(residuals, initial_guess, args=(x, y))
-            popt = res.x
-            fitted_y = triple_gaussian(x, *popt)
-            SSR = np.sum(((y - fitted_y) ** 2) * x)
-            SSR = np.sqrt(SSR)
-
-            if SSR < error:
-                error = SSR
-                params = popt
-
-    return params, error, fitted_y
-
-
 def sort_params_2(params):
 
     mu_values = np.array([params[0], params[3]])
     sigma_values = np.array([params[1], params[4]])
     A_values = np.array([params[2], params[5]])
-
-    sorted_indices = np.argsort(mu_values)
-
-    mu_sorted = mu_values[sorted_indices]
-    sigma_sorted = sigma_values[sorted_indices]
-    A_sorted = A_values[sorted_indices]
-
-    sorted_params = np.concatenate([mu_sorted, sigma_sorted, A_sorted])
-    return sorted_params
-
-
-def sort_params_3(params):
-
-    mu_values = np.array([params[0], params[3], params[6]])
-    sigma_values = np.array([params[1], params[4], params[7]])
-    A_values = np.array([params[2], params[5], params[8]])
 
     sorted_indices = np.argsort(mu_values)
 
@@ -326,14 +219,14 @@ def DPP4_G(data):
     return mu1, sigma1, mu2, sigma2, g2, g3, g4, g5, g_Dm
 
 
-def DPP4_R(data, data_for_single, green, green_for_single, g2, g3, g4, g5):
+def DPP4_R(red, green, g2, g3, g4, g5):
     CIV1 = 2.58
     CIV2 = 3.29
 
     try:
-        x, y = eh.make(data)
+        x, y = eh.make(red)
 
-        params, _, _ = double_gaussian_fitting(data, x, y, red_init_2())
+        params, _, _ = double_gaussian_fitting(red, x, y, red_init_2())
         params = [abs(i) for i in params]
         params_sorted = sort_params_2(params)
 
@@ -343,50 +236,27 @@ def DPP4_R(data, data_for_single, green, green_for_single, g2, g3, g4, g5):
         sigma2 = params_sorted[3]
 
         r_Dm_2 = Mahalanobis_distance(mu1, mu2, sigma1, sigma2)
-        r_Dm_3 = None
         number_of_red_peaks = 2
 
         if r_Dm_2 < 1:
-            params, _, _ = triple_gaussian_fitting(data, x, y, red_init_3())
-            params = [abs(i) for i in params]
-            params_sorted = sort_params_3(params)
+            data_1 = red[(g2 < green) & (green < g3)]
+            x1, y1 = eh.make(data_1)
+            params_1, _, _ = gaussian_fitting(data_1, x1, y1)
 
-            mu1 = params_sorted[0]
-            mu2 = params_sorted[1]
-            sigma1 = params_sorted[3]
-            sigma2 = params_sorted[4]
+            params_1 = [abs(i) for i in params_1]
+            mu1, sigma1, _ = params_1
+            r5 = mu1 + CIV1 * sigma1
 
-            r2 = mu1 - CIV2 * sigma1
-            r3 = mu1 + 15000
-            r4 = mu2 - CIV1 * sigma2
-            r5 = mu2 + CIV2 * sigma2
+            data_2 = red[(g4 < green) & (green < g5)]
+            x2, y2 = eh.make(data_2)
+            params_2, _, _ = gaussian_fitting(data_2, x2, y2)
+            params_2 = [abs(i) for i in params_2]
+            mu2, sigma2, _ = params_2
 
-            r_Dm_3 = Mahalanobis_distance(mu1, mu2, sigma1, sigma2)
-            number_of_red_peaks = 3
+            r3 = mu2 + CIV1 * sigma2
 
-            if r_Dm_3 < 0.2:
-                data_1 = data_for_single[
-                    (g2 < green_for_single) & (green_for_single < g3)
-                ]
-                x1, y1 = eh.make(data_1)
-                params_1, _, _ = gaussian_fitting(data_1, x1, y1)
-
-                params_1 = [abs(i) for i in params_1]
-                mu1, sigma1, _ = params_1
-                r5 = mu1 + CIV1 * sigma1
-
-                data_2 = data_for_single[
-                    (g4 < green_for_single) & (green_for_single < g5)
-                ]
-                x2, y2 = eh.make(data_2)
-                params_2, err_g2, _ = gaussian_fitting(data_2, x2, y2)
-                params_2 = [abs(i) for i in params_2]
-                mu2, sigma2, _ = params_2
-
-                r3 = mu2 + CIV1 * sigma2
-
-                r2 = r4 = 0
-                number_of_red_peaks = 1
+            r2 = r4 = 0
+            number_of_red_peaks = 1
 
         else:
             r2 = mu1 - CIV2 * sigma1
@@ -404,19 +274,18 @@ def DPP4_R(data, data_for_single, green, green_for_single, g2, g3, g4, g5):
             r4,
             r5,
             r_Dm_2,
-            r_Dm_3,
             number_of_red_peaks,
         )
 
     except Exception:
-        data_1 = data_for_single[(g2 < green_for_single) & (green_for_single < g3)]
+        data_1 = red[(g2 < green) & (green < g3)]
         x1, y1 = eh.make(data_1)
         params_1, _, _ = gaussian_fitting(data_1, x1, y1)
         params_1 = [abs(i) for i in params_1]
         mu1, sigma1, _ = params_1
         r5 = mu1 + CIV1 * sigma1
 
-        data_2 = data_for_single[(g4 < green_for_single) & (green_for_single < g5)]
+        data_2 = red[(g4 < green) & (green < g5)]
         x2, y2 = eh.make(data_2)
         params_2, _, _ = gaussian_fitting(data_2, x2, y2)
         params_2 = [abs(i) for i in params_2]
@@ -425,7 +294,7 @@ def DPP4_R(data, data_for_single, green, green_for_single, g2, g3, g4, g5):
 
         r2 = r4 = 0
         number_of_red_peaks = 1
-        r_Dm_2 = r_Dm_3 = None
+        r_Dm_2 = None
 
         return (
             mu1,
@@ -437,6 +306,5 @@ def DPP4_R(data, data_for_single, green, green_for_single, g2, g3, g4, g5):
             r4,
             r5,
             r_Dm_2,
-            r_Dm_3,
             number_of_red_peaks,
         )
