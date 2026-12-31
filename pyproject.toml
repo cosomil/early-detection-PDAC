@@ -1,7 +1,7 @@
 [project]
 name = "paper"
 version = "0.1.0"
-description = "Add your description here"
+description = "Python scripts for single-molecule pancreatic enzyme activity analysis and random forest prediction of pancreatic ductal adenocarcinoma."
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
